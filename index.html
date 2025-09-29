@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <title>随机抽奖器</title>
+  <style>
+    body {
+      margin: 0;
+      font-family: "Microsoft YaHei", sans-serif;
+      background: linear-gradient(135deg, #ff4d4d, #ff9a3d, #ffd166);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      height: 100vh;
+      color: #fff;
+    }
+    h1 {
+      margin-bottom: 20px;
+      font-size: 2.5em;
+      text-shadow: 2px 2px 4px rgba(0,0,0,0.3);
+    }
+    #fileInput {
+      margin-bottom: 20px;
+    }
+    #nameDisplay {
+      width: 400px;
+      height: 100px;
+      background: rgba(255,255,255,0.9);
+      color: #d32f2f;
+      font-size: 2em;
+      font-weight: bold;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 15px;
+      box-shadow: 0 0 15px rgba(0,0,0,0.2);
+      margin-bottom: 30px;
+      transition: background 0.3s;
+    }
+    #nameDisplay.rolling {
+      animation: flash 0.1s infinite;
+    }
+    @keyframes flash {
+      0% { opacity: 1; }
+      50% { opacity: 0.6; }
+      100% { opacity: 1; }
+    }
+    #controlBtn {
+      padding: 15px 40px;
+      font-size: 1.5em;
+      border: none;
+      border-radius: 50px;
+      background: linear-gradient(45deg, #4caf50, #8bc34a);
+      color: #fff;
+      cursor: pointer;
+      box-shadow: 0 5px 15px rgba(0,0,0,0.3);
+      transition: all 0.3s;
+    }
+    #controlBtn.stop {
+      background: linear-gradient(45deg, #f44336, #e91e63);
+    }
+    #result {
+      margin-top: 30px;
+      font-size: 1.8em;
+      font-weight: bold;
+      text-shadow: 1px 1px 2px rgba(0,0,0,0.3);
+    }
+  </style>
+</head>
+<body>
+  <h1>🎉 随机抽奖器 🎉</h1>
+  <input type="file" id="fileInput" accept=".xlsx, .xls">
+  <div id="nameDisplay">请上传Excel文件</div>
+  <button id="controlBtn">开始</button>
+  <div id="result"></div>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+  <script>
+    let prizes = []; // 奖项池，含重复
+    let rolling = false;
+    let interval = null;
+
+    const fileInput = document.getElementById('fileInput');
+    const nameDisplay = document.getElementById('nameDisplay');
+    const controlBtn = document.getElementById('controlBtn');
+    const resultDiv = document.getElementById('result');
+
+    // 读取Excel
+    fileInput.addEventListener('change', e => {
+      const file = e.target.files[0];
+      if(!file) return;
+      const reader = new FileReader();
+      reader.onload = ev => {
+        const wb = XLSX.read(ev.target.result, {type:'binary'});
+        const ws = wb.Sheets[wb.SheetNames[0]];
+        const data = XLSX.utils.sheet_to_json(ws, {header:1});
+        // 假设第1列是奖项名称，第2列是数量
+        prizes = [];
+        for(let i=1;i<data.length;i++){
+          const [prize, qty] = data[i];
+          if(!prize || !qty) continue;
+          for(let j=0;j<qty;j++) prizes.push(String(prize));
+        }
+        nameDisplay.textContent = '共加载 '+prizes.length+' 个奖项';
+        resultDiv.textContent = '';
+      };
+      reader.readAsBinaryString(file);
+    });
+
+    // 控制按钮
+    controlBtn.addEventListener('click', () => {
+      if(prizes.length === 0){
+        alert('请先上传Excel文件！');
+        return;
+      }
+      if(rolling){
+        stopRoll();
+      }else{
+        startRoll();
+      }
+    });
+
+    function startRoll(){
+      rolling = true;
+      controlBtn.textContent = '停止';
+      controlBtn.classList.add('stop');
+      nameDisplay.classList.add('rolling');
+      interval = setInterval(() => {
+        const r = Math.floor(Math.random()*prizes.length);
+        nameDisplay.textContent = prizes[r];
+      }, 100);
+    }
+
+    function stopRoll(){
+      clearInterval(interval);
+      rolling = false;
+      controlBtn.textContent = '开始';
+      controlBtn.classList.remove('stop');
+      nameDisplay.classList.remove('rolling');
+
+      // 随机确定最终奖项
+      const idx = Math.floor(Math.random()*prizes.length);
+      const final = prizes[idx];
+      nameDisplay.textContent = final;
+      resultDiv.textContent = '恭喜获得：' + final;
+
+      // 移除一个该奖项
+      prizes.splice(idx, 1);
+      if(prizes.length === 0){
+        resultDiv.textContent += '  🎊 所有奖项已抽完！';
+        controlBtn.disabled = true;
+      }
+    }
+  </script>
+</body>
+</html>
